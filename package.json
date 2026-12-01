@@ -11,6 +11,7 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
+    "7z-wasm": "^1.2.0",
     "@google/genai": "^2.4.0",
     "@noble/curves": "^2.4.0",
     "@noble/hashes": "^2.4.0",
@@ -19,10 +20,12 @@
     "asn1js": "^4.1.0",
     "dotenv": "^17.2.3",
     "express": "^4.21.2",
+    "fflate": "^0.8.3",
     "jspdf": "^4.2.1",
     "jszip": "^3.10.2",
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
+    "node-unrar-js": "^2.0.2",
     "pkijs": "^4.0.1",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",

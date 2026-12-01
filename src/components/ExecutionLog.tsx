@@ -1,5 +1,5 @@
 import React from 'react';
-import { Download, Trash2 } from 'lucide-react';
+import { Download, FolderOpen, Trash2 } from 'lucide-react';
 import { LogEntry } from '../types/signature';
 import { formatItalianDateTime } from '../utils/security';
 
@@ -7,6 +7,7 @@ interface ExecutionLogProps {
   logs: LogEntry[];
   onExportLog: () => void;
   onClearLog: () => void;
+  onOpenDestinationFolder: (entry: LogEntry) => void;
 }
 
 function getLevelStyle(level: LogEntry['level']): string {
@@ -26,6 +27,7 @@ export const ExecutionLog: React.FC<ExecutionLogProps> = ({
   logs,
   onExportLog,
   onClearLog,
+  onOpenDestinationFolder,
 }) => {
   return (
     <section aria-labelledby="execution-log-heading" className="border border-neutral-300 bg-white">
@@ -35,7 +37,7 @@ export const ExecutionLog: React.FC<ExecutionLogProps> = ({
             Log delle Operazioni
           </h2>
           <p className="text-xs text-neutral-700">
-            Registro cronologico delle elaborazioni, allocazioni temporanee, report generati ed eventuali errori.
+            Registro cronologico delle elaborazioni, decompressioni ricorsive, download con cartella di destinazione ed eventuali errori.
           </p>
         </div>
 
@@ -69,18 +71,44 @@ export const ExecutionLog: React.FC<ExecutionLogProps> = ({
           <div className="p-4 text-neutral-600">Nessuna operazione registrata finora.</div>
         ) : (
           logs.map((entry) => (
-            <div key={entry.id} className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3">
-              <span className="tabular-nums text-neutral-600 shrink-0">
-                {formatItalianDateTime(entry.timestamp)}
-              </span>
-              <span className={`shrink-0 w-16 ${getLevelStyle(entry.level)}`}>
-                [{entry.level}]
-              </span>
-              <span className="font-bold text-black shrink-0">{entry.operation}</span>
-              {entry.fileName && (
-                <span className="text-neutral-700 shrink-0">({entry.fileName})</span>
+            <div
+              key={entry.id}
+              className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+            >
+              <div className="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3 min-w-0">
+                <span className="tabular-nums text-neutral-600 shrink-0">
+                  {formatItalianDateTime(entry.timestamp)}
+                </span>
+                <span className={`shrink-0 w-16 ${getLevelStyle(entry.level)}`}>
+                  [{entry.level}]
+                </span>
+                <span className="font-bold text-black shrink-0">{entry.operation}</span>
+                {entry.fileName && (
+                  <span className="text-neutral-700 shrink-0">({entry.fileName})</span>
+                )}
+                <span className="text-black break-words">
+                  {entry.message}
+                  {entry.destinationLabel && (
+                    <span className="text-[#14532D] font-medium">
+                      {' '}
+                      · Destinazione: {entry.destinationLabel}
+                    </span>
+                  )}
+                </span>
+              </div>
+
+              {entry.isDownload && (
+                <button
+                  type="button"
+                  onClick={() => onOpenDestinationFolder(entry)}
+                  title="Apri cartella di destinazione"
+                  aria-label={`Apri cartella di destinazione per ${entry.savedFileName || entry.operation}`}
+                  data-testid={`open-folder-${entry.id}`}
+                  className="inline-flex items-center justify-center p-1.5 border border-neutral-400 bg-white text-[#14532D] hover:bg-neutral-100 shrink-0 self-start sm:self-center"
+                >
+                  <FolderOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
               )}
-              <span className="text-black break-words">{entry.message}</span>
             </div>
           ))
         )}

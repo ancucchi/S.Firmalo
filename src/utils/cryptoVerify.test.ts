@@ -3,14 +3,24 @@ import assert from 'node:assert/strict';
 import * as asn1js from 'asn1js';
 import * as pkijs from 'pkijs';
 import JSZip from 'jszip';
+import { gzipSync } from 'fflate';
+import fs from 'node:fs';
+import path from 'node:path';
+import SevenZipFactory from '7z-wasm';
 import { processSignedFile } from './cryptoVerify';
 import { createFallbackSubtleCrypto } from './subtleFallback';
 import {
   buildExtractedFileName,
   buildReportFileName,
+  isSupportedArchive,
   sanitizeRelativePath,
+  stripArchiveExtension,
 } from './security';
-import { decompressZipWithAllocation, buildProcessedFolderZip } from './zipHandler';
+import {
+  decompressArchiveWithAllocation,
+  decompressZipWithAllocation,
+  buildProcessedFolderZip,
+} from './zipHandler';
 import { generateSignatureReportPdfBytes } from './pdfReport';
 
 function initTestCryptoEngine() {
@@ -412,4 +422,108 @@ test('pure-JS SubtleCrypto HTTP fallback verifies RSA PKCS1, RSA-PSS, ECDSA and 
     }
   }
 });
+
+function buildSimpleTarBytes(entries: Array<{ name: string; data: Uint8Array }>): Uint8Array {
+  const blocks: Uint8Array[] = [];
+  const enc = new TextEncoder();
+
+  for (const entry of entries) {
+    const header = new Uint8Array(512);
+    header.set(enc.encode(entry.name).subarray(0, 100), 0);
+    header.set(enc.encode('0000644\0'), 100);
+    header.set(enc.encode('0000000\0'), 108);
+    header.set(enc.encode('0000000\0'), 116);
+    header.set(enc.encode(entry.data.length.toString(8).padStart(11, '0') + '\0'), 124);
+    header.set(enc.encode('00000000000\0'), 136);
+    // Checksum placeholder spaces
+    header.set(enc.encode('        '), 148);
+    header[156] = '0'.charCodeAt(0);
+    header.set(enc.encode('ustar\0'), 257);
+    header.set(enc.encode('00'), 263);
+
+    let sum = 0;
+    for (let i = 0; i < 512; i++) sum += header[i];
+    header.set(enc.encode(sum.toString(8).padStart(6, '0') + '\0 '), 148);
+
+    blocks.push(header);
+    blocks.push(entry.data);
+    const rem = entry.data.length % 512;
+    if (rem > 0) {
+      blocks.push(new Uint8Array(512 - rem));
+    }
+  }
+  blocks.push(new Uint8Array(1024)); // EOF blocks
+
+  const total = blocks.reduce((acc, b) => acc + b.length, 0);
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const b of blocks) {
+    out.set(b, off);
+    off += b.length;
+  }
+  return out;
+}
+
+test('decompressArchiveWithAllocation extracts nested ZIP inside TAR.GZ and standalone GZ and 7Z archives recursively', async () => {
+  assert.equal(isSupportedArchive('pacchetto.7z'), true);
+  assert.equal(isSupportedArchive('pacchetto.rar'), true);
+  assert.equal(isSupportedArchive('pacchetto.tar'), true);
+  assert.equal(isSupportedArchive('pacchetto.gz'), true);
+  assert.equal(isSupportedArchive('pacchetto.tar.gz'), true);
+  assert.equal(stripArchiveExtension('doc.pdf.p7m.gz'), 'doc.pdf.p7m');
+
+  const doc1 = new TextEncoder().encode('Contenuto TAR.GZ -> ZIP -> P7M');
+  const p7m1 = await createSignedP7m(doc1, 'Archivio Ricorsivo');
+
+  // 1. Inner ZIP inside TAR.GZ
+  const innerZip = new JSZip();
+  innerZip.file('interno/verbale.txt.p7m', p7m1);
+  const innerZipBytes = await innerZip.generateAsync({ type: 'uint8array' });
+
+  const tarBytes = buildSimpleTarBytes([
+    { name: 'busta/inner.zip', data: innerZipBytes },
+    { name: 'diretto.txt.p7m', data: p7m1 },
+  ]);
+  const tarGzBytes = gzipSync(tarBytes);
+
+  const tarRes = await decompressArchiveWithAllocation(tarGzBytes, 'pacchetto.tar.gz', {
+    mode: 'isolated_workspace',
+    folderName: 'tmp_targz_test',
+  });
+  assert.equal(tarRes.signedEntries.length, 2);
+  assert.ok(tarRes.signedEntries.some((e) => e.relativePath === 'diretto.txt.p7m'));
+  assert.ok(tarRes.signedEntries.some((e) => e.relativePath === 'busta/inner/interno/verbale.txt.p7m'));
+  assert.ok(tarRes.logEvents.some((ev) => ev.operation === 'ARCHIVIO ANNIDATO'));
+
+  // 2. Standalone .gz wrapping a .p7m
+  const gzOnly = gzipSync(p7m1);
+  const gzRes = await decompressArchiveWithAllocation(gzOnly, 'singolo.txt.p7m.gz', {
+    mode: 'isolated_workspace',
+    folderName: 'tmp_gz_test',
+  });
+  assert.equal(gzRes.signedEntries.length, 1);
+  assert.equal(gzRes.signedEntries[0].fileName, 'singolo.txt.p7m');
+
+  // 3. Real .7z archive created via 7z-wasm
+  const wasmBuf = fs.readFileSync(path.resolve('node_modules/7z-wasm/7zz.wasm'));
+  const sevenZip = await SevenZipFactory({
+    wasmBinary: wasmBuf.buffer.slice(wasmBuf.byteOffset, wasmBuf.byteOffset + wasmBuf.byteLength),
+    print: () => {},
+    printErr: () => {},
+  });
+  sevenZip.FS.writeFile('/sample.txt.p7m', p7m1);
+  sevenZip.callMain(['a', '/sample.7z', '/sample.txt.p7m']);
+  const sevenZipBytes = new Uint8Array(sevenZip.FS.readFile('/sample.7z', { encoding: 'binary' }));
+
+  const res7z = await decompressArchiveWithAllocation(sevenZipBytes, 'sample.7z', {
+    mode: 'isolated_workspace',
+    folderName: 'tmp_7z_test',
+  });
+  assert.equal(res7z.signedEntries.length, 1);
+  assert.equal(res7z.signedEntries[0].fileName, 'sample.txt.p7m');
+  const verified7z = await processSignedFile(res7z.signedEntries[0].bytes, res7z.signedEntries[0].fileName);
+  assert.equal(verified7z.status, 'VALID');
+  assert.deepEqual(verified7z.extractedPayload?.bytes, doc1);
+});
+
 

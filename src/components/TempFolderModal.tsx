@@ -93,7 +93,7 @@ export const TempFolderModal: React.FC<TempFolderModalProps> = ({
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <p className="text-sm text-black leading-relaxed">
-            Per decomprimere in sicurezza l&apos;archivio ZIP ed elaborare i file P7M e TSD contenuti,
+            Per decomprimere ricorsivamente in sicurezza l&apos;archivio ed elaborare i file P7M, TSD e gli eventuali archivi annidati,
             indica la cartella temporanea da allocare per l&apos;operazione.
           </p>
 
@@ -191,7 +191,7 @@ export const TempFolderModal: React.FC<TempFolderModalProps> = ({
               type="submit"
               className="px-4 py-2 text-sm font-bold bg-[#14532D] text-white hover:bg-[#0f3f22] whitespace-nowrap"
             >
-              Alloca ed Estrai ZIP
+              Alloca ed Estrai Archivio
             </button>
           </div>
         </form>

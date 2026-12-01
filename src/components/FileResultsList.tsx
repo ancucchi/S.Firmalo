@@ -62,8 +62,10 @@ export const FileResultsList: React.FC<FileResultsListProps> = ({
         <p className="text-base font-bold text-black">Nessun file elaborato</p>
         <p className="text-sm text-neutral-700 mt-1">
           Carica uno o più file <span className="font-bold">.p7m</span> /{' '}
-          <span className="font-bold">.tsd</span>, un archivio{' '}
-          <span className="font-bold">.zip</span> oppure un&apos;intera cartella per iniziare la
+          <span className="font-bold">.tsd</span>, un archivio compresso (
+          <span className="font-bold">.zip</span>, <span className="font-bold">.7z</span>,{' '}
+          <span className="font-bold">.rar</span>, <span className="font-bold">.tar</span>,{' '}
+          <span className="font-bold">.gz</span>) oppure un&apos;intera cartella per iniziare la
           verifica automatica.
         </p>
       </div>

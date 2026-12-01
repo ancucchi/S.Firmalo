@@ -64,8 +64,30 @@ export function isSupportedSignedFile(fileName: string): boolean {
   return lower.endsWith('.p7m') || lower.endsWith('.tsd');
 }
 
+export type ArchiveFormat = 'zip' | '7z' | 'rar' | 'tar.gz' | 'tgz' | 'tar' | 'gz';
+
+export function getArchiveExtension(fileName: string): ArchiveFormat | null {
+  const lower = fileName.toLowerCase().trim();
+  if (lower.endsWith('.tar.gz')) return 'tar.gz';
+  if (lower.endsWith('.tgz')) return 'tgz';
+  if (lower.endsWith('.tar')) return 'tar';
+  if (lower.endsWith('.gz')) return 'gz';
+  if (lower.endsWith('.zip')) return 'zip';
+  if (lower.endsWith('.7z')) return '7z';
+  if (lower.endsWith('.rar')) return 'rar';
+  return null;
+}
+
 export function isSupportedArchive(fileName: string): boolean {
-  return fileName.toLowerCase().endsWith('.zip');
+  return getArchiveExtension(fileName) !== null;
+}
+
+export function stripArchiveExtension(fileName: string): string {
+  const ext = getArchiveExtension(fileName);
+  if (!ext) return fileName;
+  const suffix = `.${ext}`;
+  const stripped = fileName.slice(0, -suffix.length);
+  return stripped.length > 0 ? stripped : `${fileName}_estratto`;
 }
 
 /**

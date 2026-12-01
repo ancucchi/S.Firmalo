@@ -9,6 +9,20 @@ export interface LogEntry {
   operation: string;
   message: string;
   fileName?: string;
+  isDownload?: boolean;
+  destinationLabel?: string;
+  directoryPath?: string;
+  directoryHandle?: FileSystemDirectoryHandle;
+  savedFileName?: string;
+}
+
+export interface ExportConfirmation {
+  id: string;
+  fileName: string;
+  destinationLabel: string;
+  directoryPath?: string;
+  directoryHandle?: FileSystemDirectoryHandle;
+  timestamp: string;
 }
 
 export interface CertificateSubjectInfo {
