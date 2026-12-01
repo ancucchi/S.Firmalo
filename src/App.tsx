@@ -1207,7 +1207,7 @@ export default function App() {
           Versione n. {APP_VERSION} - Generata in data {APP_BUILD_DATE}
         </p>
 
-        <p className="text-right">Made by ancucchi</p>
+        <p className="text-right">Made by Ancucchi</p>
       </footer>
 
       {/* Temporary folder allocation modal for compressed archives */}
