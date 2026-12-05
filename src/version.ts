@@ -3,7 +3,7 @@ declare const __APP_BUILD_DATE__: string | undefined;
 /**
  * Versione corrente dell'applicazione (incrementare di 0.1 ad ogni miglioria: 1.4 -> 1.5 -> ...).
  */
-export const APP_VERSION = '1.4';
+export const APP_VERSION = '1.5';
 
 /**
  * Data di generazione dell'ultima build/versione.
